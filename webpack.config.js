@@ -1,8 +1,14 @@
 const webpack = require('webpack');
 const path = require('path');
 
+const mode = process.env.NODE_ENV || 'development';
+
 module.exports = {
-  mode: process.env.NODE_ENV || 'development',
+  mode,
+  // Never use an eval-based devtool (webpack's development default). Package dists are bundled again by
+  // consumers and by our own downstream packages; code hidden inside eval("...") strings cannot be rewritten
+  // by those bundlers, which breaks exports such as `withMetrics` under Vite/Rolldown.
+  devtool: mode === 'production' ? false : 'source-map',
   entry: './src/index.ts',
   resolve: {
     extensions: ['.ts', '.tsx', '.js', '.jsx', '.scss'],

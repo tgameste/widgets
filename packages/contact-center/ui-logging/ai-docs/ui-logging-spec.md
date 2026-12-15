@@ -55,10 +55,14 @@ log persistence, or prop sanitization.
 
 ## Stack
 
-The bundle uses the root Webpack mode from `NODE_ENV`. Production builds must
-publish normal JavaScript exports rather than development `eval()` modules, so
-consumer bundlers can read `withMetrics` and its dependencies. The default mode
-remains development when `NODE_ENV` is not set.
+The bundle uses the root Webpack mode from `NODE_ENV`. The default mode
+remains development when `NODE_ENV` is not set. The root config sets an explicit
+non-eval `devtool` (`false` in production, `source-map` otherwise), so no build
+emits `eval()`-wrapped modules. Downstream packages and consumer bundlers can then
+read `withMetrics` and its dependencies. `build:src` cleans `dist/` first, so
+development artifacts never reach a production package. Release packing
+(`tooling/consumer-builds/candidates.cjs`) rejects any candidate archive that
+contains eval-wrapped webpack modules.
 
 TypeScript ^5.6.3, React (peer `>=18.3.1`, `react-dom >=18.3.1`) HOC + hooks. Tests: Jest 29.7.0 +
 React Testing Library 16.0.1 + `@testing-library/jest-dom`, jsdom environment. Build: Webpack 5

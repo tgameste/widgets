@@ -83,6 +83,31 @@ describe('restored workspace contents before publishing', () => {
     expect(hash(path.join(candidates, 'webex-cc-widgets.tgz'))).toBe(before);
   });
 
+  it.each([
+    [
+      'an eval-devtool webpack build',
+      '/*\n * ATTENTION: The "eval" devtool has been used (maybe by default in mode: "development").\n */\n',
+    ],
+    [
+      'an embedded eval-wrapped module',
+      'eval("exports.withMetrics = withMetrics;\\n\\n//# sourceURL=webpack://@webex/cc-ui-logging/./src/index.ts?");\n',
+    ],
+  ])('blocks packing release candidates that contain %s', (_name, source) => {
+    fs.writeFileSync(output(), source);
+    const rejected = path.join(directory, 'eval-candidates');
+    expect(() => packCandidates(rejected)).toThrow(
+      'Candidate @webex/cc-widgets contains eval-wrapped webpack modules in package/dist/index.js.'
+    );
+    destinations.delete(rejected);
+  });
+
+  it('blocks publishing when restored workspaces contain eval-wrapped webpack modules', () => {
+    fs.writeFileSync(output(), 'eval("exports.ready = true;\\n//# sourceURL=webpack://pkg/./src/index.ts?");\n');
+    expect(() => verifyWorkspaces(candidates)).toThrow(
+      'Candidate @webex/cc-widgets contains eval-wrapped webpack modules in package/dist/index.js.'
+    );
+  });
+
   it('rejects a different workspace package set', () => {
     listed = workspaces.slice(0, 1);
     expect(() => verifyWorkspaces(candidates)).toThrow(/Workspace package manifest differs/);

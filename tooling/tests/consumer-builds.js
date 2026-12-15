@@ -74,6 +74,13 @@ describe('release candidate archives', () => {
 
   it('packs only CC workspaces and records the exact archive hashes', () => {
     execFileSync.mockImplementation((command, args) => {
+      if (command === 'tar' && args[0] === '-tzf') return 'package/\npackage/package.json\n';
+      if (command === 'tar' && args[0] === '-tvzf') return 'drwxr-xr-x package/\n-rw-r--r-- package/package.json\n';
+      if (command === 'tar' && args[0] === '-xzf') {
+        fs.mkdirSync(path.join(args[4], 'package'), {recursive: true});
+        fs.writeFileSync(path.join(args[4], 'package/package.json'), '{}');
+        return '';
+      }
       if (command === 'tar') {
         const workspace = workspaces.find((entry) => args[1].endsWith(entry.name.slice(1).replace('/', '-') + '.tgz'));
         const {version} = JSON.parse(

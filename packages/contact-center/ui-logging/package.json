@@ -18,7 +18,7 @@
     "package.json"
   ],
   "scripts": {
-    "build:src": "webpack",
+    "build:src": "yarn run clean:dist && webpack",
     "clean": "rm -rf dist",
     "clean:dist": "rm -rf dist",
     "test:unit": "NODE_ENV=test jest --coverage",

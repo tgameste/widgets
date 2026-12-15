@@ -23,6 +23,7 @@ function packCandidates(directory = CANDIDATES) {
         cwd: ROOT,
         stdio: 'inherit',
       });
+      assertNoEvalModules(name, path.join(directory, file));
       const {version} = JSON.parse(fs.readFileSync(path.join(ROOT, location, 'package.json'), 'utf8'));
       return {name, version, file, sha256: hash(path.join(directory, file))};
     });
@@ -59,7 +60,22 @@ function readCandidates(directory) {
   return manifest;
 }
 
-function archiveContents(filename) {
+// Webpack's "eval" devtools wrap every module in eval("...//# sourceURL=webpack://..."). Bundlers that consume
+// the package cannot see or rename code inside those strings, so such builds must never be published.
+const EVAL_MODULE_MARKERS = ['sourceURL=webpack://', 'The "eval" devtool has been used'];
+
+function assertNoEvalModules(name, filename) {
+  withExtractedArchive(filename, (directory, files) => {
+    for (const file of files.filter((entry) => /\.(c|m)?js$/.test(entry))) {
+      const source = fs.readFileSync(path.join(directory, file), 'utf8');
+      if (EVAL_MODULE_MARKERS.some((marker) => source.includes(marker))) {
+        throw new Error(`Candidate ${name} contains eval-wrapped webpack modules in ${file}.`);
+      }
+    }
+  });
+}
+
+function withExtractedArchive(filename, read) {
   const options = {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024};
   const files = execFileSync('tar', ['-tzf', filename], options).trim().split('\n');
   const details = execFileSync('tar', ['-tvzf', filename], options).trim().split('\n');
@@ -80,18 +96,24 @@ function archiveContents(filename) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'widget-archive-contents-'));
   try {
     execFileSync('tar', ['-xzf', filename, '--no-same-owner', '-C', directory]);
-    return JSON.stringify(
-      files
-        .filter((file) => !file.endsWith('/'))
-        .sort()
-        .map((file) => {
-          const extracted = path.join(directory, file);
-          return [file, fs.statSync(extracted).mode & 0o111, hash(extracted)];
-        })
+    return read(
+      directory,
+      files.filter((file) => !file.endsWith('/'))
     );
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});
   }
+}
+
+function archiveContents(filename) {
+  return withExtractedArchive(filename, (directory, files) =>
+    JSON.stringify(
+      [...files].sort().map((file) => {
+        const extracted = path.join(directory, file);
+        return [file, fs.statSync(extracted).mode & 0o111, hash(extracted)];
+      })
+    )
+  );
 }
 
 function verifyWorkspaces(directory = CANDIDATES) {
